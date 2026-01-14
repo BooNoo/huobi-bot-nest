@@ -28,6 +28,6 @@ export class AccountModule implements OnModuleInit {
         // // Тестирование сделок
         // await fakeAccountService.testFakeTrades();
         // Сбрасываем базу данных
-        // await this.fakeAccountService.resetDatabase();
+        await this.fakeAccountService.resetDatabase();
     }
 }

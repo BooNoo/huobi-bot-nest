@@ -22,7 +22,7 @@ export class HuobiService {
      * Получение списка доступных торговых пар.
      */
     async getTradingPairs(): Promise<HuobiInterfaces.TradingPairsResponse> {
-        const path = '/v1/common/symbols';
+        const path = '/v2/settings/common/symbols';
         return this.huobiApiService.apiCall('GET', path);
     }
 

@@ -6,6 +6,7 @@ import { HuobiApiService } from '../core/services/huobi-api.service';
 import { TradingFeeResponse } from 'src/trading-fee/trading-fee.interface';
 import { Cron } from '@nestjs/schedule';
 import { ConfigService } from '@nestjs/config';
+import { error } from 'console';
 
 @Injectable()
 export class TradingFeeService {
@@ -79,12 +80,12 @@ export class TradingFeeService {
     private async fetchTradingFeesFromAPI(symbol: string): Promise<TradingFeeResponse> {
         // Huobi API endpoint for trading fees
         // Note: This is a common pattern, actual endpoint may vary
-        const path = '/v1/fee/actual-fee-rate';
-        const params = { symbol };
+        const path = '/v2/reference/transact-fee-rate';
+        const params = { symbols: symbol };
         
         try {
             const response = await this.huobiApiService.apiCall('GET', path, params);
-            
+            // console.log(`fetchTradingFeesFromAPI response for ${symbol}:`, response);
             // Transform API response to our interface
             return {
                 symbol,
@@ -92,6 +93,7 @@ export class TradingFeeService {
                 takerFee: response.data?.takerFeeRate || this.DEFAULT_TAKER_FEE,
             };
         } catch (error) {
+            // console.log(`fetchTradingFeesFromAPI error for ${symbol}:`, error.message);
             // If the specific endpoint does not exist, try alternative approach
             // Some exchanges include fee info in trading pairs endpoint
             const pairsPath = '/v1/common/symbols';

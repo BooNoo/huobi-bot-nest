@@ -173,9 +173,9 @@ export class FakeAccountService {
         // Создаём начальный баланс
         await this.fakeAccountRepository.save({
             id: 1,
-            balance_usdt: 150,
-            balance_btc: 0.00164,
-            balance_ton: 570,
+            balance_usdt: 100,
+            balance_btc: 0.001847,
+            balance_ton: 521,
             balance_trump: 10,
             usdt_limit: 100, // Инициализация лимита
         });
