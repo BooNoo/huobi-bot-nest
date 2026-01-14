@@ -17,6 +17,15 @@ export class TradeLog {
     @Column({ type: 'float' })
     amount: number;
 
+    @Column({ type: 'float', nullable: true })
+    fee: number; // Сумма комиссии
+
+    @Column({ type: 'varchar', nullable: true })
+    orderType: string; // market или limit
+
+    @Column({ type: 'float', nullable: true })
+    priceSlippage: number; // Проскальзывание цены для рыночных ордеров
+
     @CreateDateColumn()
     timestamp: Date;
 }

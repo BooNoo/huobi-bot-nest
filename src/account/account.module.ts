@@ -7,11 +7,13 @@ import { HuobiModule } from 'src/huobi/huobi.module';
 import { AccountService } from './account.service';
 import { AccountController } from './account.controller';
 import { PortfolioLog } from 'src/entities/portfolio_log.entity';
+import { TradingFeeModule } from '../trading-fee/trading-fee.module';
 
 @Module({
     imports: [
         TypeOrmModule.forFeature([FakeAccount, TradeLog, PortfolioLog]),
-        HuobiModule
+        HuobiModule,
+        TradingFeeModule
     ],
     providers: [FakeAccountService, AccountService],
     exports: [FakeAccountService, AccountService],

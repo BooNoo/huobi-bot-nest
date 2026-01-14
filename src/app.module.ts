@@ -4,6 +4,7 @@ import { HuobiModule } from './huobi/huobi.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ScheduleModule } from '@nestjs/schedule';
 import { TradingModule } from './trading/trading.module';
+import { TradingFeeModule } from './trading-fee/trading-fee.module';
 import { ClientsModule, Transport } from '@nestjs/microservices';
 
 @Module({
@@ -19,7 +20,8 @@ import { ClientsModule, Transport } from '@nestjs/microservices';
     }),
     ScheduleModule.forRoot(),
     HuobiModule,
-    TradingModule
+    TradingModule,
+    TradingFeeModule
   ],
 
   providers: [],

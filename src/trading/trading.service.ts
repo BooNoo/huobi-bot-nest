@@ -31,14 +31,24 @@ export class TradingService {
         if (signal === 'buy') {
             console.log(`Signal for ${symbol}: BUY at price ${price}`);
             try {
-                await this.fakeAccountService.fakeTrade('buy', symbol, amount, price);
+                const result = await this.fakeAccountService.fakeTrade('buy', symbol, amount, price, 'market');
+                if (result.success) {
+                    console.log(`BUY executed successfully. Fee: ${result.fee}, Total cost: ${result.totalCost}`);
+                } else {
+                    console.error(`Failed to execute BUY for ${symbol}: ${result.errorMessage}`);
+                }
             } catch (error) {
                 console.error(`Failed to execute BUY for ${symbol}: ${error.message}`);
             }
         } else if (signal === 'sell') {
             console.log(`Signal for ${symbol}: SELL at price ${price}`);
             try {
-                await this.fakeAccountService.fakeTrade('sell', symbol, amount, price);
+                const result = await this.fakeAccountService.fakeTrade('sell', symbol, amount, price, 'market');
+                if (result.success) {
+                    console.log(`SELL executed successfully. Fee: ${result.fee}, Total received: ${result.totalCost}`);
+                } else {
+                    console.error(`Failed to execute SELL for ${symbol}: ${result.errorMessage}`);
+                }
             } catch (error) {
                 console.error(`Failed to execute SELL for ${symbol}: ${error.message}`);
             }

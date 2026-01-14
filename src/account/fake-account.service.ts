@@ -5,6 +5,8 @@ import { FakeAccount } from 'src/entities/fake-account.entity';
 import { TradeLog } from 'src/entities/trade-log.entity';
 import { HuobiService } from 'src/huobi/huobi.service';
 import { PortfolioLog } from 'src/entities/portfolio_log.entity';
+import { TradingFeeService } from 'src/trading-fee/trading-fee.service';
+import { TradeResult } from 'src/trading-fee/trading-fee.interface';
 
 @Injectable()
 export class FakeAccountService {
@@ -16,6 +18,7 @@ export class FakeAccountService {
         @InjectRepository(PortfolioLog)
         private readonly portfolioLogRepository: Repository<PortfolioLog>,
         private readonly huobiService: HuobiService,
+        private readonly tradingFeeService: TradingFeeService,
     ) { }
 
     async initializeAccount(): Promise<void> {
@@ -41,70 +44,118 @@ export class FakeAccountService {
      * @param symbol Символ валютной пары, например, "btcusdt" или "tonusdt".
      * @param amount Количество актива для сделки.
      * @param price Рыночная цена актива.
+     * @param orderType Тип ордера: "market" или "limit".
      */
-    async fakeTrade(type: string, symbol: string, amount: number, price: number): Promise<void> {
+    async fakeTrade(
+        type: 'buy' | 'sell',
+        symbol: string,
+        amount: number,
+        price: number,
+        orderType: 'market' | 'limit' = 'market'
+    ): Promise<TradeResult> {
         const account = await this.fakeAccountRepository.findOne({ where: { id: 1 } });
 
         if (!account) {
             throw new Error('Fake account not initialized.');
         }
 
-        const cost = amount * price;
+        try {
+            // Get trading fees
+            const feeInfo = await this.tradingFeeService.getTradingFees(symbol);
+            
+            // Calculate fee
+            const feeAmount = this.tradingFeeService.calculateFee(amount, price, feeInfo, orderType);
+            
+            // Calculate price slippage for market orders (simulate realistic trading)
+            let executedPrice = price;
+            let priceSlippage = 0;
+            
+            if (orderType === 'market') {
+                // Simulate price slippage (0.1% to 0.3% for market orders)
+                priceSlippage = (Math.random() * 0.002 + 0.001) * (type === 'buy' ? 1 : -1);
+                executedPrice = price * (1 + priceSlippage);
+            }
+            
+            const cost = amount * executedPrice;
+            const totalCost = type === 'buy'
+                ? cost + feeAmount
+                : cost - feeAmount;
 
-        if (type === 'buy') {
-            if (account.usdt_limit >= cost && account.balance_usdt >= cost) {
-                account.balance_usdt -= cost;
-                account.usdt_limit -= cost;
+            if (type === 'buy') {
+                if (account.usdt_limit >= totalCost && account.balance_usdt >= totalCost) {
+                    account.balance_usdt -= totalCost;
+                    account.usdt_limit -= totalCost;
 
-                if (symbol === 'btcusdt') {
-                    account.balance_btc += amount;
-                } else if (symbol === 'tonusdt') {
-                    account.balance_ton += amount;
-                } else if (symbol === 'trumpusdt') { // Добавляем поддержку TRUMP/USDT
-                    account.balance_trump += amount; // Предполагается, что balance_trump есть в таблице
+                    if (symbol === 'btcusdt') {
+                        account.balance_btc += amount;
+                    } else if (symbol === 'tonusdt') {
+                        account.balance_ton += amount;
+                    } else if (symbol === 'trumpusdt') {
+                        account.balance_trump += amount;
+                    } else {
+                        throw new Error(`Unsupported trading pair: ${symbol}`);
+                    }
+
+                    console.log(`Bought ${amount} ${symbol} for ${totalCost} USDT (including ${feeAmount} USDT fee).`);
                 } else {
-                    throw new Error(`Unsupported trading pair: ${symbol}`);
+                    throw new Error('Not enough USDT balance or limit for purchase.');
                 }
-
-                console.log(`Bought ${amount} ${symbol} for ${cost} USDT.`);
-            } else {
-                throw new Error('Not enough USDT balance or limit for purchase.');
+            } else if (type === 'sell') {
+                let hasBalance = false;
+                
+                if (symbol === 'btcusdt' && account.balance_btc >= amount) {
+                    account.balance_btc -= amount;
+                    hasBalance = true;
+                } else if (symbol === 'tonusdt' && account.balance_ton >= amount) {
+                    account.balance_ton -= amount;
+                    hasBalance = true;
+                } else if (symbol === 'trumpusdt' && account.balance_trump >= amount) {
+                    account.balance_trump -= amount;
+                    hasBalance = true;
+                }
+                
+                if (hasBalance) {
+                    account.balance_usdt += totalCost;
+                    account.usdt_limit += totalCost;
+                    
+                    if (account.usdt_limit > 100) {
+                        account.usdt_limit = 100;
+                    }
+                    
+                    console.log(`Sold ${amount} ${symbol} for ${totalCost} USDT (after ${feeAmount} USDT fee).`);
+                } else {
+                    throw new Error(`Not enough balance for sale or unsupported trading pair: ${symbol}`);
+                }
             }
-        } else if (type === 'sell') {
-            if (symbol === 'btcusdt' && account.balance_btc >= amount) {
-                account.balance_btc -= amount;
-                account.balance_usdt += cost;
-                account.usdt_limit += cost;
-            } else if (symbol === 'tonusdt' && account.balance_ton >= amount) {
-                account.balance_ton -= amount;
-                account.balance_usdt += cost;
-                account.usdt_limit += cost;
-            } else if (symbol === 'trumpusdt' && account.balance_trump >= amount) { // Для TRUMP/USDT
-                account.balance_trump -= amount; // Списываем количество
-                account.balance_usdt += cost;   // Добавляем в USDT
-                account.usdt_limit += cost;
-            } else {
-                throw new Error(`Not enough balance for sale or unsupported trading pair: ${symbol}`);
-            }
 
-            if (account.usdt_limit > 100) {
-                account.usdt_limit = 100; // Лимит не может превышать 100
-            }
+            // Save changes to balance
+            await this.fakeAccountRepository.save(account);
 
-            console.log(`Sold ${amount} ${symbol} for ${cost} USDT.`);
+            // Log the trade with fee information
+            await this.tradeLogRepository.insert({
+                symbol,
+                type,
+                price: executedPrice,
+                amount,
+                fee: feeAmount,
+                orderType,
+                priceSlippage,
+                timestamp: new Date(),
+            });
+
+            return {
+                success: true,
+                fee: feeAmount,
+                totalCost,
+                executedPrice,
+                executedAmount: amount,
+            };
+        } catch (error) {
+            return {
+                success: false,
+                errorMessage: error.message
+            };
         }
-
-        // Сохраняем изменения в балансе
-        await this.fakeAccountRepository.save(account);
-
-        // Логируем сделку
-        await this.tradeLogRepository.insert({
-            symbol,
-            type,
-            price,
-            amount,
-            timestamp: new Date(),
-        });
     }
 
     /**

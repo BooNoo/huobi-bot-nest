@@ -13,7 +13,8 @@ import { HuobiApiService } from 'src/core/services/huobi-api.service';
     HuobiApiService
 ],
   exports: [
-    HuobiService
+    HuobiService,
+    HuobiApiService
 ],
   controllers: [HuobiController],
 })
